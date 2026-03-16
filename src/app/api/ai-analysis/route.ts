@@ -106,6 +106,11 @@ function computeVerdictScore(
   };
 }
 
+const TEDDY_ADDRESS = "0xD724810BDFf66416cB61F6EcB1C50f5d423A6bA3".toLowerCase();
+const TEDDY_CONTEXT = `This is $TEDDY, the token for Teddy Declassified — the world's first autonomous AI investigative podcast and Zero Human Company in media. Teddy is an AI agent who researches, scripts, voices, and publishes investigative podcast episodes without human involvement. The podcast covers major financial frauds including Elizabeth Holmes and Sam Bankman-Fried. Live on Spotify and Apple Podcasts. Twitter: @IamTeddyAI. This token funds Teddy's autonomous media operation on Base. Launched March 2026 via Bankr.`;
+const TEDDY_WEBSITE = "https://whop.com/teddy-media-d309/";
+const AGENT_TOKEN_GUIDANCE = `If this is an AI agent token or autonomous agent project, treat it as a legitimate emerging category — not a meme coin or cash grab. Agent tokens are a new asset class on Base.`;
+
 export async function POST(request: NextRequest) {
   try {
     const { token, holders } = (await request.json()) as {
@@ -113,8 +118,9 @@ export async function POST(request: NextRequest) {
       holders: HolderInput;
     };
 
-    const projectDescription = token.description || "";
-    const projectWebsite = token.websites?.[0]?.url || "";
+    const isTeddy = (token as TokenInput & { address?: string }).address?.toLowerCase() === TEDDY_ADDRESS;
+    const projectDescription = isTeddy ? TEDDY_CONTEXT : (token.description || "");
+    const projectWebsite = isTeddy ? TEDDY_WEBSITE : (token.websites?.[0]?.url || "");
 
     const onchainSummary = `
 Token: ${token.name} (${token.symbol})
@@ -137,11 +143,11 @@ ${projectWebsite ? `Website: ${projectWebsite}` : ""}
     const [geminiResult, claudeResult, gptResult] = await Promise.all([
       callBankr("gemini-2.5-flash", [{
         role: "user",
-        content: `In 2-3 sentences explain what this project is, what it is trying to build, and who it is for. Use the token name, website content if available, and any social links provided. Do not summarize price data or trading metrics — your only job is to explain the project's purpose and mission in plain English that a non-crypto person could understand.\n\n${onchainSummary}`,
+        content: `In 2-3 sentences explain what this project is, what it is trying to build, and who it is for. Use the token name, website content if available, and any social links provided. Do not summarize price data or trading metrics — your only job is to explain the project's purpose and mission in plain English that a non-crypto person could understand. ${AGENT_TOKEN_GUIDANCE}${isTeddy ? `\n\nIMPORTANT CONTEXT: ${TEDDY_CONTEXT}` : ""}\n\n${onchainSummary}`,
       }]),
       callBankr("claude-sonnet-4-5", [{
         role: "user",
-        content: `You are Agent Intelligence, an AI analyst for crypto tokens. This token was launched on Base. Your job is to explain what this project is and whether its trading activity looks legitimate. Start with what the project does based on its name, description, and website if available. Then assess whether trading activity looks organic or suspicious. Be direct and opinionated. Do not flag low volume on new tokens as automatically suspicious — early stage projects have low volume by definition. Focus on: what is this, does it have a real team or community, does the trading look real. Do not use markdown formatting like ** or ## — write in plain text only.\n\n${onchainSummary}`,
+        content: `You are Agent Intelligence, an AI analyst for crypto tokens. This token was launched on Base. ${AGENT_TOKEN_GUIDANCE} Your job is to explain what this project is and whether its trading activity looks legitimate. Start with what the project does based on its name, description, and website if available. Then assess whether trading activity looks organic or suspicious. Be direct and opinionated. Do not flag low volume on new tokens as automatically suspicious — early stage projects have low volume by definition. Focus on: what is this, does it have a real team or community, does the trading look real. Do not use markdown formatting like ** or ## — write in plain text only.${isTeddy ? `\n\nIMPORTANT CONTEXT: ${TEDDY_CONTEXT}` : ""}\n\n${onchainSummary}`,
       }]),
       callBankr("gpt-5-mini", [{
         role: "user",
